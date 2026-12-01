@@ -16,6 +16,10 @@ export type SzEntry = {
   v4_region: string
   v6: SzStatus
   v6_region: string
+  /** Google Play 商店对该栈出口的判定国家名（China / United States…），
+   *  老 agent 不上报时为空串。 */
+  play4: string
+  play6: string
   /** 上报时刻，Unix 秒。 */
   checked: number
 }
@@ -38,6 +42,8 @@ export function szKey(name: string): string {
 
 const status = (v: unknown): SzStatus => (typeof v === "string" && STATUSES.has(v) ? (v as SzStatus) : "fail")
 const region = (v: unknown) => (typeof v === "string" && REGION.test(v) ? v : "")
+const PLAY_NAME = /^[A-Za-z][A-Za-z '-]{0,63}$/
+const playName = (v: unknown) => (typeof v === "string" && PLAY_NAME.test(v) ? v : "")
 const stamp = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0)
 
 /**
@@ -55,6 +61,8 @@ export function szFromNode(name: string, raw: unknown): SzEntry | null {
     v4_region: region(r.v4_region),
     v6: status(r.v6),
     v6_region: region(r.v6_region),
+    play4: playName(r.play4),
+    play6: playName(r.play6),
     checked: stamp(r.checked),
   }
 }
@@ -94,6 +102,18 @@ export function szDetail(e: SzEntry): string {
   return [seg("IPv4", e.v4, e.v4_region), seg("IPv6", e.v6, e.v6_region)]
     .filter(Boolean)
     .join(" · ")
+}
+
+/**
+ * Play 判定与 YouTube 判定是否打架（以决定栈为准，与 szCn 同一口径）：
+ * 决定栈 YouTube 判 CN 而 Play 已非 China，或 YouTube 正常而 Play 仍判
+ * China，都说明 Google 内部判定还没同步。Play 没上报时不算打架。
+ */
+export function szPlaySplit(e: SzEntry): boolean {
+  const ytCn = szCn(e)
+  const play = e.v4 === "ok" || e.v4 === "cn" ? e.play4 : e.play6
+  if (!play) return false
+  return ytCn !== (play === "China")
 }
 
 /** 未送中时展示的判定地区：优先有 ok 结论的那一栈（v4 在前）。 */

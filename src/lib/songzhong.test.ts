@@ -2,7 +2,7 @@
 // Run with `npm test`: Node strips the types itself.
 import assert from "node:assert/strict"
 
-import { szCn, szDetail, szFor, szFromNode, szKey, szMapFromNodes, szRegion, szStale } from "./songzhong.ts"
+import { szCn, szDetail, szFor, szFromNode, szKey, szMapFromNodes, szPlaySplit, szRegion, szStale } from "./songzhong.ts"
 
 // 主题只读 hub 随节点下发的那份：节点列表就是数据的全部来源。
 const data = szMapFromNodes([
@@ -58,5 +58,19 @@ assert.equal(szDetail(v6OnlyCn), "IPv4 MY · IPv6 CN")
 // v4 没结论（纯 v6 机器）才回落看 v6
 const noV4 = szFromNode("己机", { v4: "none", v4_region: "", v6: "cn", v6_region: "CN", checked: 200 })!
 assert.equal(szCn(noV4), true)
+
+// Play 双信号：国家名清洗、与 YouTube 判定打架的识别
+const dual = szFromNode("庚机", { v4: "cn", v4_region: "CN", v6: "none", v6_region: "", play4: "United States", play6: "", checked: 300 })!
+assert.equal(dual.play4, "United States")
+assert.equal(szPlaySplit(dual), true) // YouTube 判 CN、Play 已非中国
+const dualAgree = szFromNode("辛机", { v4: "cn", v4_region: "CN", v6: "none", v6_region: "", play4: "China", checked: 300 })!
+assert.equal(szPlaySplit(dualAgree), false)
+const dualOk = szFromNode("壬机", { v4: "ok", v4_region: "US", v6: "none", v6_region: "", play4: "China", checked: 300 })!
+assert.equal(szPlaySplit(dualOk), true) // YouTube 正常、Play 仍判中国
+const noPlay = szFromNode("癸机", { v4: "cn", v4_region: "CN", v6: "none", v6_region: "", checked: 300 })!
+assert.equal(noPlay.play4, "")
+assert.equal(szPlaySplit(noPlay), false) // 老 agent 没上报 Play，不算打架
+const badPlay = szFromNode("子机", { v4: "ok", v4_region: "US", v6: "none", v6_region: "", play4: "<b>x</b>", checked: 300 })!
+assert.equal(badPlay.play4, "") // 畸形国家名降级为空
 
 console.log("songzhong.test.ts: all assertions passed")

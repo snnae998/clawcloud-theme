@@ -1,7 +1,7 @@
 import { ShieldAlert, ShieldCheck } from "lucide-react"
 import { Tooltip } from "radix-ui"
 
-import { szCn, szDetail, szRegion, szStale, type SzEntry } from "@/lib/songzhong"
+import { szCn, szDetail, szPlaySplit, szRegion, szStale, type SzEntry } from "@/lib/songzhong"
 import { cn } from "@/lib/utils"
 
 type StackRow = { stack: string; code: string; isCn: boolean }
@@ -39,6 +39,11 @@ export function SongzhongMark({ entry }: { entry: SzEntry | null | undefined }) 
   const when = entry.checked > 0 ? new Date(entry.checked * 1000).toLocaleString() : "未知"
   const detail = szDetail(entry)
   const stacks = parseStacks(detail)
+  const playRows = [
+    entry.play4 ? { stack: "Play · IPv4", code: entry.play4, isCn: entry.play4 === "China" } : null,
+    entry.play6 ? { stack: "Play · IPv6", code: entry.play6, isCn: entry.play6 === "China" } : null,
+  ].filter((r): r is StackRow => r !== null)
+  const playSplit = szPlaySplit(entry)
   const cnStack = entry.v4 === "cn" ? "IPv4" : "IPv6"
 
   return (
@@ -136,6 +141,30 @@ export function SongzhongMark({ entry }: { entry: SzEntry | null | undefined }) 
                 </div>
               )}
             </div>
+
+            {/* Play 双信号明细：老 agent 没上报时整段不出现 */}
+            {playRows.length > 0 && (
+              <div className="mt-1.5 space-y-1.5 rounded-lg bg-muted/55 px-2.5 py-2">
+                {playRows.map((row) => (
+                  <div key={row.stack} className="flex items-center justify-between text-[11.5px]">
+                    <span className="text-muted-foreground">{row.stack}</span>
+                    <span
+                      className={cn(
+                        "font-medium",
+                        row.isCn ? "text-amber-600 dark:text-amber-400" : "text-foreground",
+                      )}
+                    >
+                      {row.code}
+                    </span>
+                  </div>
+                ))}
+                {playSplit && (
+                  <div className="pt-0.5 text-[10.5px] text-amber-600 dark:text-amber-400">
+                    两信号不一致，Google 判定尚未同步
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* 底部检测时间 */}
             <div className="tnum mt-2 flex items-center justify-between border-t border-border/50 pt-2 text-[10.5px] text-muted-foreground">
